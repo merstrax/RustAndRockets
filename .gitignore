@@ -73,3 +73,7 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+/*ResetToCore4.bat
+/*BuildSolution.bat
+/*GenerateProjectFiles.bat
+/*LaunchVS2022Enterprise.bat

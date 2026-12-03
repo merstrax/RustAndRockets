@@ -11,5 +11,3 @@ set "PROJECT=%~dp0RustAndRockets.uproject"
     -rocket ^
     -progress ^
     -2022
-
-pause
