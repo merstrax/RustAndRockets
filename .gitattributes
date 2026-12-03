@@ -1,0 +1,49 @@
+# Unreal Engine project settings
+* text=auto
+
+# Unreal binary assets
+*.uasset binary
+*.umap binary
+*.ubulk binary
+*.upk binary
+*.ushaderbytecode binary
+*.usm binary
+
+# Project configuration and source text
+*.uproject text eol=crlf
+*.ini text eol=crlf
+*.cpp text eol=crlf
+*.h text eol=crlf
+*.cs text eol=crlf
+*.usf text eol=crlf
+*.ush text eol=crlf
+*.py text eol=crlf
+
+# Visual Studio project files
+*.sln text eol=crlf
+*.csproj text eol=crlf
+*.vcxproj text eol=crlf
+*.vcxitems text eol=crlf
+*.props text eol=crlf
+*.targets text eol=crlf
+
+# Prevent binary files from text normalization
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.tif binary
+*.tiff binary
+*.bmp binary
+*.exr binary
+*.hdr binary
+*.dds binary
+*.psd binary
+*.fbx binary
+*.obj binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.flac binary
+*.mp4 binary
+*.mov binary
