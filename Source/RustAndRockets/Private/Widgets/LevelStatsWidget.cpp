@@ -5,6 +5,9 @@
 #include "Components/Button.h"
 #include "Global/BaseGameInstance.h"
 
+#include "Utility/BaseSaveGame.h"
+#include "Components/Image.h"
+
 void ULevelStatsWidget::NativeConstruct()
 {
 	UBaseGameInstance* GameInstance = Cast<UBaseGameInstance>(GetGameInstance());
@@ -23,39 +26,23 @@ void ULevelStatsWidget::SetupLevelStats()
 	UBaseGameInstance* GameInstance = Cast<UBaseGameInstance>(GetGameInstance());
 	if (GameInstance)
 	{
-		SetSpareParts(GameInstance->GetSparePartsGained());
-		SetCurrentTime(GameInstance->GetLevelCurrentTime());
-
 		FName CurrentLevelName = GameInstance->GetCurrentLevel();
-		SetBestTime(GameInstance->GetLevelBestTime(CurrentLevelName));
-		SetChallengeTime(GameInstance->GetLevelChallengeTime(CurrentLevelName));
-		SetHasCompleted(GameInstance->IsLevelChallengeComplete(CurrentLevelName));
+		const FLevelProgressionData& LevelData = GameInstance->GetLevelProgressionData(CurrentLevelName);
+
+		if (LevelData.LevelTimeCurrent == FTimespan::Zero()) { return; }
+
+		TimeCurrentText->SetText(FText::FromString(LevelData.LevelTimeCurrent.ToString(TEXT("%h:%m:%s"))));
+		TimeBestText->SetText(FText::FromString(LevelData.LevelTimeBest.ToString(TEXT("%h:%m:%s"))));
+		TimeChallengeText->SetText(FText::FromString(LevelData.LevelTimeToBeat.ToString(TEXT("%h:%m:%s"))));
+
+		PartsCollectedText->SetText(FText::AsNumber(LevelData.SparePartsCollected));
+		PartsBestText->SetText(FText::AsNumber(LevelData.PartsStatus.SparePartsBest));
+		PartsUniqueText->SetText(FText::AsNumber(LevelData.PartsStatus.GetUniquePartsCollected()));
+
+		// Update Challenge Images
+		ChallengeLevelImage->SetVisibility(LevelData.ChallengeStatus[ChallengeType::LEVEL_COMPLETED] ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
+		ChallengePartsImage->SetVisibility(LevelData.ChallengeStatus[ChallengeType::LEVEL_PARTS_CHALLENGE] ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
+		ChallengeTimeImage->SetVisibility(LevelData.ChallengeStatus[ChallengeType::LEVEL_TIME_CHALLENGE] ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
+		ChallengeMasteryImage->SetVisibility(LevelData.ChallengeStatus[ChallengeType::LEVEL_MASTERY_CHALLENGE] ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
 	}
-}
-
-void ULevelStatsWidget::SetSpareParts(int32 Count)
-{
-	SparePartsText->SetText(FText::AsNumber(Count));
-}
-
-void ULevelStatsWidget::SetCurrentTime(FTimespan Time)
-{
-	TimeCurrentText->SetText(FText::FromString(Time.ToString()));
-}
-
-void ULevelStatsWidget::SetBestTime(FTimespan Time)
-{
-	TimeBestText->SetText(FText::FromString(Time.ToString()));
-}
-
-void ULevelStatsWidget::SetChallengeTime(FTimespan Time)
-{
-	TimeChallengeText->SetText(FText::FromString(Time.ToString()));
-}
-
-void ULevelStatsWidget::SetHasCompleted(bool bHasCompleted)
-{
-	FText CompletedText = bHasCompleted ? FText::FromString(TEXT("Yes")) : FText::FromString(TEXT("No"));
-
-	TimeCompletedText->SetText(CompletedText);
 }

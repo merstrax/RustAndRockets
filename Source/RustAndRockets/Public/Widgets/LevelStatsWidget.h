@@ -8,6 +8,7 @@
 
 class UTextBlock;
 class UButton;
+class UImage;
 
 UCLASS()
 class RUSTANDROCKETS_API ULevelStatsWidget : public UUserWidget
@@ -20,7 +21,14 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
-	TObjectPtr<UTextBlock> SparePartsText;
+	TObjectPtr<UTextBlock> PartsCollectedText;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
+	TObjectPtr<UTextBlock> PartsBestText;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
+	TObjectPtr<UTextBlock> PartsUniqueText;
+
 
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
 	TObjectPtr<UTextBlock> TimeCurrentText;
@@ -32,26 +40,20 @@ protected:
 	TObjectPtr<UTextBlock> TimeChallengeText;
 
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
-	TObjectPtr<UTextBlock> TimeCompletedText;
+	TObjectPtr<UImage> ChallengeLevelImage;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
+	TObjectPtr<UImage> ChallengePartsImage;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
+	TObjectPtr<UImage> ChallengeTimeImage;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
+	TObjectPtr<UImage> ChallengeMasteryImage;
 
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "LevelStats")
 	TObjectPtr<UButton> ContinueButton;
 
 protected:
 	virtual void NativeConstruct() override;
-
-	UFUNCTION(BlueprintCallable, Category = "LevelStats")
-	void SetSpareParts(int32 Count);
-
-	UFUNCTION(BlueprintCallable, Category = "LevelStats")
-	void SetCurrentTime(FTimespan Time);
-
-	UFUNCTION(BlueprintCallable, Category = "LevelStats")
-	void SetBestTime(FTimespan Time);
-
-	UFUNCTION(BlueprintCallable, Category = "LevelStats")
-	void SetChallengeTime(FTimespan Time);
-
-	UFUNCTION(BlueprintCallable, Category = "LevelStats")
-	void SetHasCompleted(bool bHasCompleted);
 };
