@@ -8,12 +8,21 @@
 
 struct FDateTime;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FCollectPartActionType, int32, AmountCurrent, int32, AmountBest, int32, AmountNew);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FUpdatePartActionType, int32, SparePartsCurrent, int32, GoldenPartsCurrent);
+
 UCLASS()
 class RUSTANDROCKETS_API UBaseGameInstance : public UGameInstance
 {
 	GENERATED_BODY()
 	
 public:
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FCollectPartActionType OnCollectPart;
+
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FUpdatePartActionType OnUpdateParts;
+
 	UFUNCTION(BlueprintCallable)
 	void LoadFirstLevel();
 
@@ -66,10 +75,10 @@ public:
 	void CollectSpareParts(int32 PartsID);
 
 	UFUNCTION(BlueprintPure)
-	int GetSpareParts() const;
+	int GetSpareParts() const { return SpareParts; };
 
 	UFUNCTION(BlueprintPure)
-	int GetGoldParts() const;
+	int GetGoldParts() const { return GoldParts; };
 
 	UFUNCTION(BlueprintPure)
 	int GetSparePartsGained() const;
@@ -79,6 +88,9 @@ public:
 
 	UFUNCTION(BlueprintPure)
 	FTimespan GetLevelChallengeTime(FName LevelName) const;
+
+	UFUNCTION(BlueprintPure)
+	int32 GetLevelBestParts() const;
 
 	UFUNCTION(BlueprintPure)
 	FTimespan GetLevelBestTime(FName LevelName) const;
@@ -95,6 +107,9 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void FailChallenge();
+
+	UFUNCTION(BlueprintCallable)
+	FLevelProgressionData GetLevelProgressionData(FName LevelName) const;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Levels")
@@ -114,15 +129,6 @@ protected:
 
 protected:
 	UFUNCTION(BlueprintCallable)
-	void SetSpareParts(int32 Amount);
-
-	UFUNCTION(BlueprintCallable)
-	void SetGoldParts(int32 Amount);
-
-	UFUNCTION(BlueprintCallable)
-	void SetBothParts(int32 SpareAmount, int32 GoldAmount);
-
-	UFUNCTION(BlueprintCallable)
 	void SetChallengeCompleted(FName LevelName, ChallengeType Type);
 
 private:
@@ -140,27 +146,18 @@ private:
 	FRotator NextLevelSpawnRotation;
 
 	// Persistent Player Progression Variables
+	// Total unique spare parts collected throughout the game
 	UPROPERTY(VisibleAnywhere, Category = "PlayerProgression")
-	int SpareParts = 0;
+	int SpareParts = -1;
 
+	// Total golden spare parts collected throughout the game
 	UPROPERTY(VisibleAnywhere, Category = "PlayerProgression")
 	int GoldParts = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
-	TMap<FName, FTimespan> LevelTimesBest;
+	TMap<FName, FLevelProgressionData> LevelProgressionDataCache;
 
-	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
-	TMap<FName, int> LevelPartsBest;
-
-	//Need wrapper struct to display in editor, as TMap<FName, TMap<int,bool>> does not display in editor
-	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
-	TMap<FName, FLevelPartsStatus> LevelPartsClaimed;
-
-	//Need wrapper struct to display in editor, as TMap<FName, TMap<ChallengeType,bool>> does not display in editor
-	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
-	TMap<FName, FLevelChallengeStatus> LevelChallengeClaimed;
-
-	//Per level variables, reset on level start
+	//[TEMP VARIABLES CLEARED ON LEVEL START]
 	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
 	FDateTime LevelStartTime;
 
@@ -171,10 +168,13 @@ private:
 	int SparePartsCollected = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
+	int SparePartsBest = 0;
+
+	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
 	int SparePartsNew = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "LevelProgression")
-	bool bChallengeFailedByDeath = false;
+	bool bChallengePerfectRun = false;
 
 private:
 	void LoadLevelSafe(int Index);
@@ -183,4 +183,10 @@ private:
 	bool HandleChallengeTime(FTimespan Time);
 	bool HandleChallengeParts();
 	void HandleChallengeMastery(bool bOtherChallengeSuccess);
+	
+	UFUNCTION(BlueprintCallable)
+	void BuildLevelProgressionData(FName LevelName);
+	void UpdateLevelProgressionData(FName LevelName, FTimespan CurrentTime, int CurrentPartsCollected, int NewPartsCollected);
+
+	void UpdateTotalPartsCollected();
 };

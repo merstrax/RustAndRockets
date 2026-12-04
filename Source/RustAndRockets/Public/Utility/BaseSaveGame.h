@@ -4,7 +4,7 @@
 #include "GameFramework/SaveGame.h"
 #include "BaseSaveGame.generated.h"
 
-UENUM()
+UENUM(BlueprintType)
 enum class ChallengeType : uint8
 {
 	LEVEL_COMPLETED UMETA(DisplayName = "Level Completed"),
@@ -13,13 +13,13 @@ enum class ChallengeType : uint8
 	LEVEL_MASTERY_CHALLENGE UMETA(DisplayName = "Level Mastery Challenge - Time, Parts and No Death")
 };
 
-//Wrapper struct to hold the status of level challenges completed by the player
+// Wrapper struct to hold the status of level challenges completed by the player
 USTRUCT(BlueprintType)
 struct FLevelChallengeStatus
 {
 	GENERATED_BODY()
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "LevelChallengeStatus")
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelChallengeStatus")
 	TMap<ChallengeType, bool> ChallengeStatus;
 
 	bool Contains(ChallengeType Type) const
@@ -29,11 +29,8 @@ struct FLevelChallengeStatus
 
 	bool operator[](ChallengeType Type) const
 	{
-		if (ChallengeStatus.Contains(Type))
-		{
-			return ChallengeStatus[Type];
-		}
-		return false;
+		const bool* bCompleted = ChallengeStatus.Find(Type);
+		return bCompleted && *bCompleted;
 	}
 
 	void Add(ChallengeType Type, bool bCompleted = true)
@@ -48,7 +45,10 @@ struct FLevelPartsStatus
 {
 	GENERATED_BODY()
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "LevelPartsStatus")
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelPartsStatus")
+	int SparePartsBest = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelPartsStatus")
 	TMap<int, bool> PartsStatus;
 
 	bool Contains(int PartID) const
@@ -58,17 +58,60 @@ struct FLevelPartsStatus
 
 	bool operator[](int PartID) const
 	{
-		if (PartsStatus.Contains(PartID))
-		{
-			return PartsStatus[PartID];
-		}
-		return false;
+		const bool* bCollected = PartsStatus.Find(PartID);
+		return bCollected && *bCollected;
 	}
 
 	void Add(int PartID, bool bCollected = true)
 	{
 		PartsStatus.Add(PartID, bCollected);
 	}
+
+	int GetUniquePartsCollected() const
+	{
+		int Total = 0;
+
+		for (const auto& Elem : PartsStatus)
+		{
+			if (Elem.Value)
+			{
+				Total++;
+			}
+		}
+
+		return Total;
+	}
+};
+
+USTRUCT(BlueprintType)
+struct FLevelProgressionData
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Transient, Category = "LevelProgression")
+	FTimespan LevelTimeCurrent = FTimespan::Zero();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelProgression")
+	FTimespan LevelTimeBest = FTimespan::Zero();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Transient, Category = "LevelProgression")
+	FTimespan LevelTimeToBeat = FTimespan::Zero();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Transient, Category = "LevelProgression")
+	int SparePartsCollected = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Transient, Category = "LevelProgression")
+	int SparePartsNew = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Transient, Category = "LevelProgression")
+	int SparePartsTotal = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelProgression")
+	FLevelPartsStatus PartsStatus;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, SaveGame, Category = "LevelProgression")
+	FLevelChallengeStatus ChallengeStatus;
 };
 
 UCLASS(BlueprintType)
@@ -77,24 +120,12 @@ class RUSTANDROCKETS_API UBaseSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category = "Save")
 	int SpareParts = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category = "Save")
 	int GoldParts = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
-	TMap<FName, FTimespan> LevelTimesBest;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
-	TMap<FName, int> LevelPartsBest;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
-	TMap<FName, FLevelPartsStatus> LevelPartsClaimed;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
-	TMap<FName, FLevelChallengeStatus> LevelChallengeClaimed;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Save")
-	bool bHasBeatFirstLevel = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category = "Save")
+	TMap<FName, FLevelProgressionData> LevelProgressionDataCache;
 };

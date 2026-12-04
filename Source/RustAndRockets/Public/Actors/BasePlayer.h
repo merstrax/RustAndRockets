@@ -88,6 +88,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UCameraComponent> Camera;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Character|Targeting")
+	float CameraPitchMax = 5.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Character|Targeting")
+	float CameraPitchMin = -80.0f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Character|Player")
 	TSubclassOf<UPlayerHUD> PlayerHUDClass;
 	
@@ -303,6 +309,7 @@ private:
 	float TargetGraceTimeValue = 0.0f;
 	FTimerHandle TargetTrackTimerHandle;
 
+	UPROPERTY(VisibleAnywhere, Category = "Character|Utility")
 	TObjectPtr<UBaseGameInstance> MyGameInstance;
 
 	EHardwareDevicePrimaryType CurrentInputDeviceType;

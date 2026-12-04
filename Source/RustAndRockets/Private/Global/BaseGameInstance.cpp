@@ -9,12 +9,9 @@
 //--------------------------------------------------------------//
 void UBaseGameInstance::LoadFirstLevel()
 {
-	if (HasGameSave())
+	if (LoadGame())
 	{
-		LoadGame();
-
-		bool bHasBeatFirstLevel = IsLevelChallengeClaimed(FirstMapName, ChallengeType::LEVEL_COMPLETED);
-		if (bHasBeatFirstLevel) 
+		if (IsLevelChallengeClaimed(FirstMapName, ChallengeType::LEVEL_COMPLETED))
 		{
 			LoadLevelSafe(WorldMapName);
 			return;
@@ -30,6 +27,7 @@ void UBaseGameInstance::LoadFirstLevel()
 
 void UBaseGameInstance::QuitTheGame()
 {
+	UpdateTotalPartsCollected();
 	SaveGame();
 
 	UWorld* World = GEngine->GetWorldFromContextObject(this, EGetWorldErrorMode::LogAndReturnNull);
@@ -52,7 +50,9 @@ void UBaseGameInstance::LoadCurrentLevel()
 
 void UBaseGameInstance::QuitToMenu()
 {
+	UpdateTotalPartsCollected();
 	SaveGame();
+
 	LoadLevelSafe("MainMenuMap");
 }
 
@@ -98,18 +98,34 @@ void UBaseGameInstance::LoadLevelSafe(FName LevelName)
 
 void UBaseGameInstance::NewGame(const FString& SlotName, int32 InUserIndex)
 {
-	SpareParts = 0;
+	SpareParts = -1;
 	GoldParts = 0;
-	LevelTimesBest.Empty();
-	LevelPartsBest.Empty();
-	LevelPartsClaimed.Empty();
-	LevelChallengeClaimed.Empty();
+	LevelProgressionDataCache.Empty();
+
+	LevelCurrent = NAME_None;
+	LevelStartTime = FDateTime();
+	LevelTimeCurrent = FTimespan::Zero();
+	SparePartsCollected = 0;
+	SparePartsBest = 0;
+	SparePartsNew = 0;
+	bChallengePerfectRun = false;
+
+	NextLevelSpawnLocation = FVector::ZeroVector;
+	NextLevelSpawnRotation = FRotator::ZeroRotator;
+
+	for (const FName& LevelName : Levels)
+	{
+		BuildLevelProgressionData(LevelName);
+	}
+
+	UpdateTotalPartsCollected();
 }
 
 void UBaseGameInstance::SaveGame(const FString& SlotName, int32 InUserIndex) const
 {
 	UBaseSaveGame* SaveGameInstance = Cast<UBaseSaveGame>(UGameplayStatics::CreateSaveGameObject(UBaseSaveGame::StaticClass()));
-	if(!SaveGameInstance)
+
+	if (!SaveGameInstance)
 	{
 		UE_LOG(LogTemp, Error, TEXT("Failed to create SaveGameInstance."));
 		return;
@@ -117,12 +133,12 @@ void UBaseGameInstance::SaveGame(const FString& SlotName, int32 InUserIndex) con
 
 	SaveGameInstance->SpareParts = SpareParts;
 	SaveGameInstance->GoldParts = GoldParts;
-	SaveGameInstance->LevelTimesBest = LevelTimesBest;
-	SaveGameInstance->LevelPartsBest = LevelPartsBest;
-	SaveGameInstance->LevelPartsClaimed = LevelPartsClaimed;
-	SaveGameInstance->LevelChallengeClaimed = LevelChallengeClaimed;
+	SaveGameInstance->LevelProgressionDataCache = LevelProgressionDataCache;
 
-	UGameplayStatics::SaveGameToSlot(SaveGameInstance, SlotName, InUserIndex);
+	if (!UGameplayStatics::SaveGameToSlot(SaveGameInstance, SlotName, InUserIndex))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Failed to save slot %s."), *SlotName);
+	}
 }
 
 bool UBaseGameInstance::LoadGame(const FString& SlotName, int32 InUserIndex)
@@ -133,19 +149,44 @@ bool UBaseGameInstance::LoadGame(const FString& SlotName, int32 InUserIndex)
 	}
 
 	UBaseSaveGame* LoadGameInstance = Cast<UBaseSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, InUserIndex));
-	if(!LoadGameInstance)
+	if (!LoadGameInstance)
 	{
-		UE_LOG(LogTemp, Error, TEXT("Failed to load LoadGameInstance."));
+		UE_LOG(LogTemp, Error, TEXT("Failed to load slot %s."), *SlotName);
 		return false;
 	}
 
 	SpareParts = LoadGameInstance->SpareParts;
 	GoldParts = LoadGameInstance->GoldParts;
-	LevelTimesBest = LoadGameInstance->LevelTimesBest;
-	LevelPartsBest = LoadGameInstance->LevelPartsBest;
-	LevelPartsClaimed = LoadGameInstance->LevelPartsClaimed;
-	LevelChallengeClaimed = LoadGameInstance->LevelChallengeClaimed;
+	LevelProgressionDataCache = LoadGameInstance->LevelProgressionDataCache;
 
+	LevelCurrent = NAME_None;
+	LevelStartTime = FDateTime();
+	LevelTimeCurrent = FTimespan::Zero();
+	SparePartsCollected = 0;
+	SparePartsBest = 0;
+	SparePartsNew = 0;
+	bChallengePerfectRun = false;
+
+	NextLevelSpawnLocation = FVector::ZeroVector;
+	NextLevelSpawnRotation = FRotator::ZeroRotator;
+
+	// Restore configuration from the current game, not the save file.
+	for (auto& Elem : LevelProgressionDataCache)
+	{
+		Elem.Value.LevelTimeCurrent = FTimespan::Zero();
+		Elem.Value.SparePartsCollected = 0;
+		Elem.Value.SparePartsNew = 0;
+
+		BuildLevelProgressionData(Elem.Key);
+	}
+
+	// Include levels added since this save was created.
+	for (const FName& LevelName : Levels)
+	{
+		BuildLevelProgressionData(LevelName);
+	}
+
+	UpdateTotalPartsCollected();
 	return true;
 }
 
@@ -198,42 +239,59 @@ bool UBaseGameInstance::GetNextLevelSpawn(FVector& OutSpawnLocation, FRotator& O
 
 void UBaseGameInstance::StartLevel(FName LevelName, FDateTime StartTime)
 {
-	if (LevelTimesToBeat.Contains(LevelName))
-	{
-		LevelCurrent = LevelName;
-		LevelStartTime = StartTime;
-		SparePartsCollected = 0;
-		SparePartsNew = 0;
-	}
-	else
+	UpdateTotalPartsCollected();
+
+	if (!LevelTimesToBeat.Contains(LevelName))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("No time to beat set for level %s."), *LevelName.ToString());
+		return;
 	}
+
+	LevelCurrent = LevelName;
+	LevelStartTime = StartTime;
+	LevelTimeCurrent = FTimespan::Zero();
+	SparePartsCollected = 0;
+	SparePartsNew = 0;
+	bChallengePerfectRun = true;
+
+	BuildLevelProgressionData(LevelName);
+
+	const FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelName];
+	SparePartsBest = CachedData.PartsStatus.SparePartsBest;
+
+	UpdateLevelProgressionData(LevelName, LevelTimeCurrent, SparePartsCollected, SparePartsNew);
+	OnCollectPart.Broadcast(SparePartsCollected, SparePartsBest, SparePartsNew);
 }
 
 void UBaseGameInstance::SubmitLevel(FName LevelName, FDateTime StopTime)
 {
-	if (LevelCurrent == LevelName)
-	{
-		bool bHasBeatLevel = IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_COMPLETED);
-		if (!bHasBeatLevel)
-		{
-			SetChallengeCompleted(LevelName, ChallengeType::LEVEL_COMPLETED);
-			AddGoldParts(1);
-		}
-
-		LevelTimeCurrent = StopTime - LevelStartTime;
-		
-		bool bChallengeTime = HandleChallengeTime(LevelTimeCurrent);
-		bool bChallengeParts = HandleChallengeParts();
-		HandleChallengeMastery(bChallengeTime && bChallengeParts);
-
-		SaveGame();
-	}
-	else
+	if (LevelCurrent != LevelName)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Submitted level name does not match the current level name."));
+		return;
 	}
+
+	if (StopTime < LevelStartTime)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Submitted stop time is before the level start time."));
+		return;
+	}
+
+	LevelTimeCurrent = StopTime - LevelStartTime;
+
+	if (!IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_COMPLETED))
+	{
+		SetChallengeCompleted(LevelName, ChallengeType::LEVEL_COMPLETED);
+		AddGoldParts(1);
+	}
+
+	const bool bChallengeTime = HandleChallengeTime(LevelTimeCurrent);
+	const bool bChallengeParts = HandleChallengeParts();
+	HandleChallengeMastery(bChallengeTime && bChallengeParts);
+
+	UpdateLevelProgressionData(LevelName, LevelTimeCurrent, SparePartsCollected, SparePartsNew);
+	UpdateTotalPartsCollected();
+	SaveGame();
 }
 
 //--------------------------------------------------------------//
@@ -241,30 +299,45 @@ void UBaseGameInstance::SubmitLevel(FName LevelName, FDateTime StopTime)
 //--------------------------------------------------------------//
 void UBaseGameInstance::CollectSpareParts(int32 PartsID)
 {
+	if (LevelCurrent.IsNone())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cannot collect spare parts without a current level."));
+		return;
+	}
+
+	BuildLevelProgressionData(LevelCurrent);
+
+	FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelCurrent];
+
 	SparePartsCollected++;
 
-	auto& LevelPartsClaimedForLevel = LevelPartsClaimed.FindOrAdd(LevelCurrent);
-
-	if(!LevelPartsClaimedForLevel.Contains(PartsID))
+	// A stored false value should still count as an unclaimed part.
+	if (!CachedData.PartsStatus[PartsID])
 	{
-		LevelPartsClaimedForLevel.Add(PartsID, true);
+		CachedData.PartsStatus.Add(PartsID, true);
 		SparePartsNew++;
 	}
+
+	UpdateLevelProgressionData(LevelCurrent, LevelTimeCurrent, SparePartsCollected, SparePartsNew);
+
+	OnCollectPart.Broadcast(SparePartsCollected, SparePartsBest, SparePartsNew);
 }
 
-int UBaseGameInstance::GetSpareParts() const
+void UBaseGameInstance::AddSpareParts(int32 Amount)
 {
-	return SpareParts;
+	SpareParts += Amount;
+	UpdateTotalPartsCollected();
 }
 
-int UBaseGameInstance::GetGoldParts() const
+void UBaseGameInstance::AddGoldParts(int32 Amount)
 {
-	return GoldParts;
+	GoldParts += Amount;
+	UpdateTotalPartsCollected();
 }
 
 int UBaseGameInstance::GetSparePartsGained() const
 {
-	return SparePartsCollected;
+	return SparePartsNew;
 }
 
 FTimespan UBaseGameInstance::GetLevelCurrentTime() const
@@ -274,170 +347,175 @@ FTimespan UBaseGameInstance::GetLevelCurrentTime() const
 
 FTimespan UBaseGameInstance::GetLevelChallengeTime(FName LevelName) const
 {
-	if(LevelTimesToBeat.Contains(LevelName))
-	{
-		return LevelTimesToBeat[LevelName];
-	}
+	const FTimespan& TimeToBeat = LevelTimesToBeat.Contains(LevelName) ? LevelTimesToBeat[LevelName] : FTimespan::Zero();
+	return TimeToBeat;
+}
 
-	return FTimespan();
+int32 UBaseGameInstance::GetLevelBestParts() const
+{
+	const FLevelProgressionData* CachedData = LevelProgressionDataCache.Find(LevelCurrent);
+	return CachedData ? CachedData->PartsStatus.SparePartsBest : 0;
 }
 
 FTimespan UBaseGameInstance::GetLevelBestTime(FName LevelName) const
 {
-	if(LevelTimesBest.Contains(LevelName))
-	{
-		return LevelTimesBest[LevelName];
-	}
-
-	return FTimespan();
+	const FLevelProgressionData* CachedData = LevelProgressionDataCache.Find(LevelName);
+	return CachedData ? CachedData->LevelTimeBest : FTimespan::Zero();
 }
 
 bool UBaseGameInstance::IsLevelChallengeClaimed(FName LevelName, ChallengeType Type) const
 {
-	bool bChallengeClaimed = false;
-
-	if (LevelChallengeClaimed.Contains(LevelName))
-	{
-		const FLevelChallengeStatus& ChallengeStatus = LevelChallengeClaimed[LevelName];
-		if (ChallengeStatus.Contains(Type))
-		{
-			bChallengeClaimed = ChallengeStatus[Type];
-		}
-	}
-	return bChallengeClaimed;
+	const FLevelProgressionData* CachedData = LevelProgressionDataCache.Find(LevelName);
+	return CachedData && CachedData->ChallengeStatus[Type];
 }
 
 bool UBaseGameInstance::IsLevelChallengeComplete(FName LevelName) const
 {
-	return false;
-}
-
-//--------------------------------------------------------------//
-// Player Progression Utility Functions
-//--------------------------------------------------------------//
-void UBaseGameInstance::SetSpareParts(int32 Amount)
-{
-	SpareParts = Amount;
-}
-
-void UBaseGameInstance::AddSpareParts(int32 Amount)
-{
-	SpareParts += Amount;
-}
-
-void UBaseGameInstance::SetGoldParts(int32 Amount)
-{
-	GoldParts = Amount;
-}
-
-void UBaseGameInstance::AddGoldParts(int32 Amount)
-{
-	GoldParts += Amount;
+	return IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_COMPLETED)
+		&& IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_TIME_CHALLENGE)
+		&& IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_PARTS_CHALLENGE)
+		&& IsLevelChallengeClaimed(LevelName, ChallengeType::LEVEL_MASTERY_CHALLENGE);
 }
 
 void UBaseGameInstance::FailChallenge()
 {
-	bChallengeFailedByDeath = true;
+	if (LevelCurrent.IsNone())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cannot fail challenge without a current level."));
+		return;
+	}
+	bChallengePerfectRun = false;
 }
 
-void UBaseGameInstance::SetBothParts(int32 SpareAmount, int32 GoldAmount)
+FLevelProgressionData UBaseGameInstance::GetLevelProgressionData(FName LevelName) const
 {
-	SetSpareParts(SpareAmount);
-	SetGoldParts(GoldAmount);
+	const FLevelProgressionData* CachedData = LevelProgressionDataCache.Find(LevelName);
+	FLevelProgressionData Data = CachedData ? *CachedData : FLevelProgressionData{};
+
+	Data.LevelTimeToBeat = GetLevelChallengeTime(LevelName);
+
+	const int* PartsToCollect = LevelPartsToCollect.Find(LevelName);
+	Data.SparePartsTotal = PartsToCollect ? *PartsToCollect : 0;
+
+	return Data;
 }
 
 void UBaseGameInstance::SetChallengeCompleted(FName LevelName, ChallengeType Type)
 {
-	auto& ChallengeStatus = LevelChallengeClaimed.FindOrAdd(LevelName);
-	ChallengeStatus.Add(Type, true);
+	BuildLevelProgressionData(LevelName);
+
+	FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelName];
+	CachedData.ChallengeStatus.Add(Type, true);
 }
 
 bool UBaseGameInstance::HandleChallengeTime(FTimespan Time)
 {
-	// Update the best time for the level if it's a new record
-	if (LevelTimesBest.Contains(LevelCurrent))
+	BuildLevelProgressionData(LevelCurrent);
+
+	FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelCurrent];
+
+	// Zero means no recorded best time. Only completed runs update it.
+	if (Time > FTimespan::Zero() && (CachedData.LevelTimeBest == FTimespan::Zero() || Time < CachedData.LevelTimeBest))
 	{
-		FTimespan BestTime = LevelTimesBest[LevelCurrent];
-		if (LevelTimeCurrent < BestTime)
-		{
-			LevelTimesBest[LevelCurrent] = LevelTimeCurrent;
-		}
-	}
-	else
-	{
-		LevelTimesBest.Add(LevelCurrent, LevelTimeCurrent);
+		CachedData.LevelTimeBest = Time;
 	}
 
-	//Check if the player completed the time challenge and if they have already claimed it
-	if (LevelTimesToBeat.Contains(LevelCurrent))
-	{
-		FTimespan TimeToBeat = LevelTimesToBeat[LevelCurrent];
-		bool bChallengeCompleted = LevelTimeCurrent <= TimeToBeat;
-		bool bChallengeClaimed = IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_TIME_CHALLENGE);
-
-		if (bChallengeCompleted && !bChallengeClaimed)
-		{
-			SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_TIME_CHALLENGE);
-			AddGoldParts(1);
-		}
-
-		return bChallengeCompleted;
-	}
-	else
+	const FTimespan* TimeToBeat = LevelTimesToBeat.Find(LevelCurrent);
+	if (!TimeToBeat)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("No time to beat set for level %s."), *LevelCurrent.ToString());
+		return false;
 	}
-	
-	return false;
+
+	const bool bChallengeCompleted = Time <= *TimeToBeat;
+	if (bChallengeCompleted && !IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_TIME_CHALLENGE))
+	{
+		SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_TIME_CHALLENGE);
+	}
+
+	return bChallengeCompleted;
 }
 
 bool UBaseGameInstance::HandleChallengeParts()
 {
-	// Update the best parts collected for the level if it's a new record
-	if (LevelPartsBest.Contains(LevelCurrent))
-	{
-		int BestPartsCollected = LevelPartsBest[LevelCurrent];
-		if (SparePartsCollected > BestPartsCollected)
-		{
-			LevelPartsBest[LevelCurrent] = SparePartsCollected;
-		}
-	}
-	else
-	{
-		LevelPartsBest.Add(LevelCurrent, SparePartsCollected);
-	}
+	BuildLevelProgressionData(LevelCurrent);
 
-	// Check if the player completed the parts challenge and if they have already claimed it
-	if (LevelPartsToCollect.Contains(LevelCurrent))
-	{
-		int PartsToCollect = LevelPartsToCollect[LevelCurrent];
-		bool bChallengeCompleted = SparePartsCollected >= PartsToCollect;
-		bool bChallengeClaimed = IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_PARTS_CHALLENGE);
+	FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelCurrent];
+	CachedData.PartsStatus.SparePartsBest = FMath::Max(CachedData.PartsStatus.SparePartsBest, SparePartsCollected);
 
-		if (bChallengeCompleted && !bChallengeClaimed)
-		{
-			SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_PARTS_CHALLENGE);
-			AddGoldParts(1);
-		}
+	SparePartsBest = CachedData.PartsStatus.SparePartsBest;
 
-		return bChallengeCompleted;
-	}
-	else
+	const int* PartsToCollect = LevelPartsToCollect.Find(LevelCurrent);
+	if (!PartsToCollect)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("No parts to collect set for level %s."), *LevelCurrent.ToString());
+		return false;
 	}
-	return false;
+
+	const bool bChallengeCompleted = SparePartsCollected >= *PartsToCollect;
+
+	if (bChallengeCompleted
+		&& !IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_PARTS_CHALLENGE))
+	{
+		SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_PARTS_CHALLENGE);
+	}
+
+	return bChallengeCompleted;
 }
 
 void UBaseGameInstance::HandleChallengeMastery(bool bOtherChallengeSuccess)
 {
-	if(!bChallengeFailedByDeath && bOtherChallengeSuccess)
+	if (bChallengePerfectRun && bOtherChallengeSuccess && !IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_MASTERY_CHALLENGE))
 	{
-		bool bChallengeClaimed = IsLevelChallengeClaimed(LevelCurrent, ChallengeType::LEVEL_MASTERY_CHALLENGE);
-		if(!bChallengeClaimed)
+		SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_MASTERY_CHALLENGE);
+	}
+}
+
+void UBaseGameInstance::BuildLevelProgressionData(FName LevelName)
+{
+	FLevelProgressionData& CachedData = LevelProgressionDataCache.FindOrAdd(LevelName);
+
+	// Refresh configuration without replacing persistent progression.
+	CachedData.LevelTimeToBeat = GetLevelChallengeTime(LevelName);
+
+	const int* PartsToCollect = LevelPartsToCollect.Find(LevelName);
+	CachedData.SparePartsTotal = PartsToCollect ? *PartsToCollect : 0;
+}
+
+void UBaseGameInstance::UpdateLevelProgressionData(FName LevelName, FTimespan CurrentTime, int CurrentPartsCollected, int NewPartsCollected)
+{
+	BuildLevelProgressionData(LevelName);
+
+	FLevelProgressionData& CachedData = LevelProgressionDataCache[LevelName];
+	CachedData.LevelTimeCurrent = CurrentTime;
+	CachedData.SparePartsCollected = CurrentPartsCollected;
+	CachedData.SparePartsNew = NewPartsCollected;
+}
+
+void UBaseGameInstance::UpdateTotalPartsCollected()
+{
+	SpareParts = 0;
+	GoldParts = 0;
+	for (const auto& Elem : LevelProgressionDataCache)
+	{
+		const FLevelProgressionData& Data = Elem.Value;
+		SpareParts += Data.PartsStatus.GetUniquePartsCollected();
+		if (IsLevelChallengeClaimed(Elem.Key, ChallengeType::LEVEL_COMPLETED))
 		{
-			SetChallengeCompleted(LevelCurrent, ChallengeType::LEVEL_MASTERY_CHALLENGE);
-			AddGoldParts(1);
+			GoldParts++;
+		}
+		if (IsLevelChallengeClaimed(Elem.Key, ChallengeType::LEVEL_TIME_CHALLENGE))
+		{
+			GoldParts++;
+		}
+		if (IsLevelChallengeClaimed(Elem.Key, ChallengeType::LEVEL_PARTS_CHALLENGE))
+		{
+			GoldParts++;
+		}
+		if (IsLevelChallengeClaimed(Elem.Key, ChallengeType::LEVEL_MASTERY_CHALLENGE))
+		{
+			GoldParts++;
 		}
 	}
+	OnUpdateParts.Broadcast(SpareParts, GoldParts);
 }

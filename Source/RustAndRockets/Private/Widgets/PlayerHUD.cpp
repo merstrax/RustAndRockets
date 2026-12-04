@@ -166,11 +166,25 @@ void UPlayerHUD::SetHealthBar(int32 Count)
 	}
 }
 
-void UPlayerHUD::SetJetPackDisabled(bool bIsVisible)
+void UPlayerHUD::SetLevelMode(bool bIsOverworld, int32 PartsMinor, int32 PartsMajor)
 {
+	if (bIsOverworld)
+	{
+		SetPartsOverworld(PartsMinor, PartsMajor);
+	}
+	else
+	{
+		SetPartsCurrent(0, PartsMajor, 0);
+	}
+
 	if (ResourceFrame)
 	{
-		ResourceFrame->SetDisabledTextVisibility(bIsVisible);
+		ResourceFrame->SetDisabledTextVisibility(bIsOverworld);
+	}
+
+	if (PartsValueUnique)
+	{
+		PartsValueUnique->SetVisibility(bIsOverworld ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
 
@@ -193,4 +207,32 @@ void UPlayerHUD::ShowStatsFrame()
 {
 	LevelStatsFrame->SetupLevelStats();
 	LevelStatsFrame->SetVisibility(ESlateVisibility::Visible);
+}
+
+void UPlayerHUD::SetPartsOverworld(int32 SpareParts, int32 GoldenParts)
+{
+	if (PartsValueMinor)
+	{
+		PartsValueMinor->SetText(FText::AsNumber(SpareParts));
+	}
+	if (PartsValueMajor)
+	{
+		PartsValueMajor->SetText(FText::AsNumber(GoldenParts));
+	}
+}
+
+void UPlayerHUD::SetPartsCurrent(int32 SpareParts, int32 SparePartsBest, int32 SparePartsNew)
+{
+	if (PartsValueMinor)
+	{
+		PartsValueMinor->SetText(FText::AsNumber(SpareParts));
+	}
+	if (PartsValueMajor)
+	{
+		PartsValueMajor->SetText(FText::AsNumber(SparePartsBest));
+	}
+	if (PartsValueUnique)
+	{
+		PartsValueUnique->SetText(FText::AsNumber(SparePartsNew));
+	}
 }

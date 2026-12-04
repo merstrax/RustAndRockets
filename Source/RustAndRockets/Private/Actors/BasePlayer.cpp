@@ -52,8 +52,8 @@ void ABasePlayer::BeginPlay()
 
 	if (PlayerController->PlayerCameraManager)
 	{
-		PlayerController->PlayerCameraManager->ViewPitchMin = -80.0f;
-		PlayerController->PlayerCameraManager->ViewPitchMax = 20.0f;
+		PlayerController->PlayerCameraManager->ViewPitchMin = CameraPitchMin;
+		PlayerController->PlayerCameraManager->ViewPitchMax = CameraPitchMax;
 	}
 
 	CharacterMovement = GetCharacterMovement();
@@ -90,7 +90,7 @@ void ABasePlayer::BeginPlay()
 	}
 
 	PlayerHUD->AddToViewport();
-	
+
 	Weapon = Cast<ABaseWeapon>(ChildActor->GetChildActor());
 	if (Weapon)
 	{
@@ -133,6 +133,9 @@ void ABasePlayer::BeginPlay()
 		return;
 	}
 
+	MyGameInstance->OnCollectPart.AddDynamic(PlayerHUD, &UPlayerHUD::SetPartsCurrent);
+	MyGameInstance->OnUpdateParts.AddDynamic(PlayerHUD, &UPlayerHUD::SetPartsOverworld);
+
 	FVector NextLevelSpawnLocation;
 	FRotator NextLevelSpawnRotation;
 
@@ -147,7 +150,11 @@ void ABasePlayer::BeginPlay()
 	MyGameInstance->StartLevel(GetWorld()->GetFName(), CurrentLocalTime);
 	CurrentLevelName = GetWorld()->GetFName();
 
-	PlayerHUD->SetJetPackDisabled(CurrentLevelName == "LobbyTown");
+	bool bIsOverworld = CurrentLevelName == "LobbyTown";
+	int32 PartsMinor = bIsOverworld ? MyGameInstance->GetSpareParts() : 0;
+	int32 PartsMajor = bIsOverworld ? MyGameInstance->GetGoldParts() : MyGameInstance->GetLevelBestParts();
+
+	PlayerHUD->SetLevelMode(bIsOverworld, PartsMinor, PartsMajor);
 
 	FPlatformUserId UserId = PlayerController->GetLocalPlayer()->GetPlatformUserId();
 	FInputDeviceId DeviceId = UInputDeviceSubsystem::Get()->GetMostRecentlyUsedInputDeviceId(UserId);
@@ -546,7 +553,6 @@ void ABasePlayer::HandleInputDeviceChanged(const FPlatformUserId UserId, const F
 	}
 }
 
-
 void ABasePlayer::FellOutOfWorld(const UDamageType& dmgType)
 {
 	if (CheckpointLocation != FVector::ZeroVector)
@@ -850,8 +856,8 @@ void ABasePlayer::UpdateTargetCamera(float Yaw, float Pitch)
 		DesiredRotation.Yaw += Yaw * TargetedLookSensitivity;
 		DesiredRotation.Pitch = FMath::Clamp(
 			FRotator::NormalizeAxis(DesiredRotation.Pitch),
-			-80.0f,
-			20.0f
+			CameraPitchMin,
+			CameraPitchMax
 		);
 
 		PlayerController->SetControlRotation(DesiredRotation);

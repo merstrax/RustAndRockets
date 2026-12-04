@@ -36,7 +36,7 @@ public:
 	void SetHealthBar(int32 Count);
 
 	UFUNCTION(BlueprintCallable, Category = "HUD|Resources")
-	void SetJetPackDisabled(bool bIsVisible);
+	void SetLevelMode(bool bIsOverworld, int32 PartsMinor = 0, int32 PartsMajor = 0);
 
 	UFUNCTION(BlueprintCallable, Category = "HUD|Interact")
 	void SetInteractText(const FText& Text, FKey Key);
@@ -44,12 +44,27 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD|LevelStats")
 	void ShowStatsFrame();
 
+	UFUNCTION(BlueprintCallable, Category = "HUD|Collection")
+	void SetPartsOverworld(int32 SpareParts, int32 GoldenParts);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD|Collection")
+	void SetPartsCurrent(int32 SpareParts, int32 SparePartsBest, int32 SparePartsNew);
+
 protected:
 	UPROPERTY(VisibleAnywhere, meta = (BindWidget), Category = "HUD|Resources")
 	TObjectPtr<UResourceFrameWidget> ResourceFrame;
 
 	UPROPERTY(VisibleAnywhere, meta = (BindWidget), Category = "HUD|LevelStats")
 	TObjectPtr<ULevelStatsWidget> LevelStatsFrame;
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "HUD|Interact")
+	TObjectPtr<UTextBlock> PartsValueMinor; //Used for current spare parts in level and total spare parts in overworld
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "HUD|Interact")
+	TObjectPtr<UTextBlock> PartsValueMajor; //Used for best spare parts in level and golden spare parts in overworld
+
+	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "HUD|Interact")
+	TObjectPtr<UTextBlock> PartsValueUnique; //Used to display new spare parts collected in level
 
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "HUD|Targeting")
 	TObjectPtr<UImage> TargetIndicator;
