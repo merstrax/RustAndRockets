@@ -28,6 +28,8 @@ protected:
 	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle")
 	int KeyID; // -1 means this is not a key
 
+	bool bIsPuzzleSolved = false;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -40,8 +42,6 @@ protected:
 
 private:
 	TArray<AActor*> ChildrenPuzzleActors;
-
-	bool bIsPuzzleSolved = false;
 
 private:
 	UFUNCTION()

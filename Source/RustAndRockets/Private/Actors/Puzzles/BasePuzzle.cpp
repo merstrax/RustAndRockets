@@ -21,16 +21,19 @@ void ABasePuzzle::BeginPlay()
     TSubclassOf<AActor> ClassToFind = ABasePuzzle::StaticClass();
     UGameplayStatics::GetAllActorsOfClass(GetWorld(), ClassToFind, FoundActors);
 
-    for (AActor* Actor : FoundActors)
+    if (PuzzleID != 0)
     {
-        ABasePuzzle* MyActor = Cast<ABasePuzzle>(Actor);
-        if (MyActor)
+        for (AActor* Actor : FoundActors)
         {
-            if(MyActor->KeyID == this->PuzzleID)
+            ABasePuzzle* MyActor = Cast<ABasePuzzle>(Actor);
+            if (MyActor)
             {
-                ChildrenPuzzleActors.Add(MyActor);
-                MyActor->OnPuzzleComplete.AddDynamic(this, &ABasePuzzle::HandleChildPuzzleComplete);
-			}
+                if (MyActor->KeyID == this->PuzzleID)
+                {
+                    ChildrenPuzzleActors.Add(MyActor);
+                    MyActor->OnPuzzleComplete.AddDynamic(this, &ABasePuzzle::HandleChildPuzzleComplete);
+                }
+            }
         }
     }
 }
@@ -55,7 +58,7 @@ bool ABasePuzzle::IsPuzzleSolved()
     for(AActor* ChildPuzzle : ChildrenPuzzleActors)
     {
         ABasePuzzle* Puzzle = Cast<ABasePuzzle>(ChildPuzzle);
-        if(Puzzle && !Puzzle->IsPuzzleSolved())
+        if(Puzzle && !Puzzle->bIsPuzzleSolved)
         {
             return false;
         }

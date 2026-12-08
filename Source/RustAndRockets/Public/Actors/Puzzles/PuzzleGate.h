@@ -13,11 +13,14 @@ class RUSTANDROCKETS_API APuzzleGate : public ABasePuzzle
 {
 	GENERATED_BODY()
 	
+public:
+	APuzzleGate();
+
 protected:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Puzzle")
 	TObjectPtr<UStaticMeshComponent> PuzzleGateMesh;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Puzzle")
 	TObjectPtr<UStaticMeshComponent> PuzzleDoorMesh;
 
 protected:
