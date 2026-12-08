@@ -9,6 +9,7 @@
 #include "Anims/PlayerAnimInstance.h"
 
 #include "Actors/Interactable/BaseInteractable.h"
+#include "Interface/InteractInterface.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/InputDeviceSubsystem.h"
@@ -291,7 +292,7 @@ void ABasePlayer::DoLevelComplete()
 	// Display Victory UI
 }
 
-void ABasePlayer::SetInteractObject(ABaseInteractable* InteractableActor, const FText InteractText)
+void ABasePlayer::SetInteractObject(TScriptInterface<IInteractInterface> InteractableActor, const FText InteractText)
 {
 	TArray<FKey> Keys;
 	Keys = GetKeysForInputAction(ActionInteract);
@@ -419,7 +420,7 @@ void ABasePlayer::HandleActionGunSecondary(const FInputActionValue& Value)
 
 void ABasePlayer::HandleActionInteract(const FInputActionValue& Value)
 {
-	if(SelectedInteractable.IsValid())
+	if(SelectedInteractable)
 	{
 		SelectedInteractable->DoInteract(this);
 	}

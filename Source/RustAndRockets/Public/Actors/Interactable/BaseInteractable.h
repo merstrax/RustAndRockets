@@ -4,22 +4,20 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Interface/InteractInterface.h"
 #include "BaseInteractable.generated.h"
 
 class UBoxComponent;
 class ABasePlayer;
 
 UCLASS(ABSTRACT)
-class RUSTANDROCKETS_API ABaseInteractable : public AActor
+class RUSTANDROCKETS_API ABaseInteractable : public AActor, public IInteractInterface
 {
 	GENERATED_BODY()
-	
-public:	
+
+public:
 	// Sets default values for this actor's properties
 	ABaseInteractable();
-
-	UFUNCTION(BlueprintCallable)
-	virtual void DoInteract(ABasePlayer* PlayerController);
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
@@ -28,20 +26,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Interact")
 	FText InteractText;
 
-protected:
-	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
-	UFUNCTION(BlueprintPure)
-	virtual bool CanInteract(AActor* OtherActor) const;
+	virtual bool CanInteract(AActor* OtherActor) const override;
 
-	UFUNCTION(BlueprintCallable)
-	virtual void HandleInteract(ABasePlayer* PlayerController) {};
+	virtual void HandleInteract(ABasePlayer* PlayerController) override {}
 
 private:
 	UFUNCTION()
-	void BindOverlap(UPrimitiveComponent* OverlapComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool FromSweep, const FHitResult& Hit);
+	virtual void BindOverlap(UPrimitiveComponent* OverlapComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool FromSweep, const FHitResult& Hit);
 
 	UFUNCTION()
-	void ResetInteractObject(UPrimitiveComponent* OverlapComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex);
+	virtual void ResetInteractObject(UPrimitiveComponent* OverlapComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex);
 };

@@ -14,13 +14,6 @@ ABaseInteractable::ABaseInteractable()
 	RootComponent = BoxCollision;
 }
 
-void ABaseInteractable::DoInteract(ABasePlayer* PlayerController)
-{
-	if (CanInteract(PlayerController))
-	{
-		HandleInteract(PlayerController);
-	}
-}
 
 // Called when the game starts or when spawned
 void ABaseInteractable::BeginPlay()

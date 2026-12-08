@@ -11,7 +11,7 @@ class ABaseWeapon;
 class UPlayerController;
 class UPlayerAnimInstance;
 class UBaseGameInstance;
-class ABaseInteractable;
+class IInteractInterface;
 class UCharacterMovementComponent;
 class USpringArmComponent;
 class UCameraComponent;
@@ -69,7 +69,7 @@ public:
 	void DoLevelComplete();
 
 	UFUNCTION()
-	void SetInteractObject(ABaseInteractable* InteractableActor, const FText InteractText);
+	void SetInteractObject(TScriptInterface<IInteractInterface> InteractableActor, const FText InteractText);
 
 	UFUNCTION()
 	void ResetInteractObject();
@@ -315,7 +315,7 @@ private:
 	EHardwareDevicePrimaryType CurrentInputDeviceType;
 
 	UPROPERTY(VisibleAnywhere, Category = "Character|Interact")
-	TWeakObjectPtr<ABaseInteractable> SelectedInteractable;
+	TScriptInterface<IInteractInterface> SelectedInteractable;
 
 	FName CurrentLevelName;
 
