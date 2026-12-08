@@ -2,13 +2,14 @@
 
 
 #include "Actors/Puzzles/BasePuzzle.h"
+#include "Kismet/GameplayStatics.h"
 
 // Sets default values
 ABasePuzzle::ABasePuzzle()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-
+	PrimaryActorTick.bStartWithTickEnabled = false;
 }
 
 // Called when the game starts or when spawned
@@ -16,12 +17,50 @@ void ABasePuzzle::BeginPlay()
 {
 	Super::BeginPlay();
 	
+    TArray<AActor*> FoundActors;
+    TSubclassOf<AActor> ClassToFind = ABasePuzzle::StaticClass();
+    UGameplayStatics::GetAllActorsOfClass(GetWorld(), ClassToFind, FoundActors);
+
+    for (AActor* Actor : FoundActors)
+    {
+        ABasePuzzle* MyActor = Cast<ABasePuzzle>(Actor);
+        if (MyActor)
+        {
+            if(MyActor->KeyID == this->PuzzleID)
+            {
+                ChildrenPuzzleActors.Add(MyActor);
+                MyActor->OnPuzzleComplete.AddDynamic(this, &ABasePuzzle::HandleChildPuzzleComplete);
+			}
+        }
+    }
 }
 
-// Called every frame
-void ABasePuzzle::Tick(float DeltaTime)
+void ABasePuzzle::HandlePuzzleComplete()
 {
-	Super::Tick(DeltaTime);
-
+    OnPuzzleComplete.Broadcast();
 }
 
+void ABasePuzzle::HandleChildPuzzleComplete()
+{
+	if(IsPuzzleSolved())
+    {
+        HandlePuzzleComplete();
+	}
+}
+
+bool ABasePuzzle::IsPuzzleSolved()
+{
+    if (bIsPuzzleSolved) return true;
+
+    for(AActor* ChildPuzzle : ChildrenPuzzleActors)
+    {
+        ABasePuzzle* Puzzle = Cast<ABasePuzzle>(ChildPuzzle);
+        if(Puzzle && !Puzzle->IsPuzzleSolved())
+        {
+            return false;
+        }
+	}
+
+    bIsPuzzleSolved = true;
+	return bIsPuzzleSolved;
+}

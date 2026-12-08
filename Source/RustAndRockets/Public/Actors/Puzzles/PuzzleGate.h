@@ -6,12 +6,20 @@
 #include "Actors/Puzzles/BasePuzzle.h"
 #include "PuzzleGate.generated.h"
 
-/**
- * 
- */
+class UStaticMeshComponent;
+
 UCLASS()
 class RUSTANDROCKETS_API APuzzleGate : public ABasePuzzle
 {
 	GENERATED_BODY()
 	
+protected:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+	TObjectPtr<UStaticMeshComponent> PuzzleGateMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle")
+	TObjectPtr<UStaticMeshComponent> PuzzleDoorMesh;
+
+protected:
+	virtual void HandlePuzzleComplete() override;
 };
