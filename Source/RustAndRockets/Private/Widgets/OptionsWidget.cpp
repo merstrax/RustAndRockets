@@ -2,7 +2,8 @@
 
 
 #include "Widgets/OptionsWidget.h"
-
+#include "Widgets/BindingsPanel.h"
+	
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
@@ -89,6 +90,13 @@ void UOptionsWidget::NativeConstruct()
 	{
 		BuildVideoControls();
 	}
+
+	if (!BindingsPanel)
+	{
+		BindingsPanel = NewObject<UBindingsPanel>(this);
+	}
+
+	BindingsPanel->Initialize(this, ControlScrollBox, BindingsMappingContexts, KeyTextures);
 
 	RefreshVideoControls(UGameUserSettings::GetGameUserSettings());
 	ShowVideoSettings();
@@ -259,9 +267,20 @@ void UOptionsWidget::OnQualityChanged(FString SelectedItem, ESelectInfo::Type Se
 
 void UOptionsWidget::SaveVideoSettings()
 {
-	// Audio and controls persistence can be added separately.
-	if (SettingSwitcher->GetActiveWidgetIndex() != 0)
+	switch (SettingSwitcher->GetActiveWidgetIndex())
 	{
+	case 0:
+		break;
+
+	case 2:
+		if (BindingsPanel && BindingsPanel->Save())
+		{
+			SetVisibility(ESlateVisibility::Collapsed);
+		}
+		return;
+
+	default:
+		// Audio settings are not implemented yet.
 		return;
 	}
 
@@ -300,8 +319,7 @@ void UOptionsWidget::SaveVideoSettings()
 	Settings->SaveSettings();
 
 	RefreshVideoControls(Settings);
-
-	this->SetVisibility(ESlateVisibility::Collapsed);
+	SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UOptionsWidget::DiscardVideoSettings()
@@ -310,21 +328,37 @@ void UOptionsWidget::DiscardVideoSettings()
 	{
 		RefreshVideoControls(UGameUserSettings::GetGameUserSettings());
 	}
+	else if (SettingSwitcher->GetActiveWidgetIndex() == 2 && BindingsPanel)
+	{
+		BindingsPanel->Refresh();
+	}
 
 	this->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UOptionsWidget::RestoreVideoDefaults()
 {
-	if (SettingSwitcher->GetActiveWidgetIndex() != 0)
+	switch (SettingSwitcher->GetActiveWidgetIndex())
 	{
+	case 0:
+	{
+		UGameUserSettings* Defaults = NewObject<UGameUserSettings>(this);
+		Defaults->SetToDefaults();
+		RefreshVideoControls(Defaults);
 		return;
 	}
 
-	// Use a temporary settings object so defaults do not change live settings.
-	UGameUserSettings* Defaults = NewObject<UGameUserSettings>(this);
-	Defaults->SetToDefaults();
-	RefreshVideoControls(Defaults);
+	case 2:
+		if (BindingsPanel)
+		{
+			BindingsPanel->Refresh(true);
+		}
+		return;
+
+	default:
+		// Audio settings are not implemented yet.
+		return;
+	}
 }
 
 void UOptionsWidget::ShowSettingsTab(int32 Index, const FText& Header)
@@ -332,11 +366,10 @@ void UOptionsWidget::ShowSettingsTab(int32 Index, const FText& Header)
 	SettingSwitcher->SetActiveWidgetIndex(Index);
 	CurrentTabHeader->SetText(Header);
 
-	// Only the video section is implemented here.
-	const bool bVideoTab = Index == 0;
-	SaveButton->SetIsEnabled(bVideoTab);
-	DiscardButton->SetIsEnabled(bVideoTab);
-	DefaultButton->SetIsEnabled(bVideoTab);
+	const bool bImplementedTab = Index == 0 || Index == 2;
+	SaveButton->SetIsEnabled(bImplementedTab);
+	DiscardButton->SetIsEnabled(bImplementedTab);
+	DefaultButton->SetIsEnabled(bImplementedTab);
 }
 
 void UOptionsWidget::ShowVideoSettings()
@@ -351,8 +384,7 @@ void UOptionsWidget::ShowAudioSettings()
 
 void UOptionsWidget::ShowControlSettings()
 {
-	ShowSettingsTab(2, LOCTEXT("ControlSettingsHeader", "Controls and Bindings"));
+	ShowSettingsTab(2, LOCTEXT("ControlSettingsHeader", "Bindings"));
 }
 
 #undef LOCTEXT_NAMESPACE
-

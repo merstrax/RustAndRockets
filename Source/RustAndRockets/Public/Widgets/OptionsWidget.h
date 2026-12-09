@@ -14,6 +14,8 @@ class USpinBox;
 class UTextBlock;
 class UWidgetSwitcher;
 class UGameUserSettings;
+class UBindingsPanel;
+class UInputMappingContext;
 
 UCLASS()
 class RUSTANDROCKETS_API UOptionsWidget : public UUserWidget
@@ -21,8 +23,6 @@ class RUSTANDROCKETS_API UOptionsWidget : public UUserWidget
 	GENERATED_BODY()
 
 protected:
-	virtual void NativeConstruct() override;
-
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UScrollBox> VideoScrollBox;
 
@@ -49,6 +49,43 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> CurrentTabHeader;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UScrollBox> ControlScrollBox;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Options|Bindings")
+	TArray<TObjectPtr<UInputMappingContext>> BindingsMappingContexts;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|KeyBinds")
+	TMap<FKey, TObjectPtr<UTexture>> KeyTextures;
+
+protected:
+	virtual void NativeConstruct() override;
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<UComboBoxString> ResolutionCombo;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UComboBoxString> WindowModeCombo;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UComboBoxString> PresetCombo;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCheckBox> VSyncCheckBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USpinBox> FrameRateSpinBox;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UComboBoxString>> QualityCombos;
+
+	TArray<FIntPoint> Resolutions;
+	bool bRefreshingControls = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBindingsPanel> BindingsPanel;
 
 private:
 	void BuildVideoControls();
@@ -78,25 +115,4 @@ private:
 
 	UFUNCTION()
 	void OnQualityChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
-
-	UPROPERTY(Transient)
-	TObjectPtr<UComboBoxString> ResolutionCombo;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UComboBoxString> WindowModeCombo;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UComboBoxString> PresetCombo;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UCheckBox> VSyncCheckBox;
-
-	UPROPERTY(Transient)
-	TObjectPtr<USpinBox> FrameRateSpinBox;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UComboBoxString>> QualityCombos;
-
-	TArray<FIntPoint> Resolutions;
-	bool bRefreshingControls = false;
 };

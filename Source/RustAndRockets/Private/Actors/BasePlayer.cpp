@@ -20,6 +20,7 @@
 #include "CollisionQueryParams.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
+#include "UserSettings/CameraUserSettings.h"
 
 #include "../RustAndRockets.h"
 
@@ -109,7 +110,9 @@ void ABasePlayer::BeginPlay()
 			if (InputMappingContext)
 			{
 				// Priority 0 means this context takes precedence over lower-priority contexts
-				Subsystem->AddMappingContext(InputMappingContext, 0);
+				FModifyContextOptions Options;
+				Options.bNotifyUserSettings = true;
+				Subsystem->AddMappingContext(InputMappingContext, 0, Options);
 			}
 		}
 
@@ -344,30 +347,43 @@ void ABasePlayer::SetCheckpoint(FVector Location)
 //--------------------------------------------------------------//
 void ABasePlayer::HandleActionLook(const FInputActionValue& Value)
 {
-	if(SelectedTarget.IsValid())
+	const UCameraUserSettings* Settings = UCameraUserSettings::Get();
+	const float Sensitivity = FMath::Clamp(Settings->CameraSensitivity, 0.1f, 3.0f);
+	const float PitchDirection = Settings->bInvertCameraY ? 1.0f : -1.0f;
+	const FVector2D LookInput = Value.Get<FVector2D>();
+
+	const float YawInput = LookInput.X * Sensitivity;
+	const float PitchInput = LookInput.Y * Sensitivity * PitchDirection;
+
+	if (SelectedTarget.IsValid())
 	{
-		// Compute the rotation needed to face the target
-		UpdateTargetCamera(Value.Get<FVector2D>().X, -Value.Get<FVector2D>().Y);
+		UpdateTargetCamera(YawInput, PitchInput);
 	}
 	else
 	{
-		// If no target is selected, handle normal look input
-		AddControllerYawInput(Value.Get<FVector2D>().X);
-		AddControllerPitchInput(-Value.Get<FVector2D>().Y);
+		AddControllerYawInput(YawInput);
+		AddControllerPitchInput(PitchInput);
 	}
 }
 
 void ABasePlayer::HandleActionLookController(const FInputActionValue& Value)
 {
+	const UCameraUserSettings* Settings = UCameraUserSettings::Get();
+	const float Sensitivity = FMath::Clamp(Settings->CameraSensitivity, 0.1f, 3.0f);
+	const float PitchDirection = Settings->bInvertCameraY ? -1.0f : 1.0f;
+	const FVector2D LookInput = Value.Get<FVector2D>();
+
+	const float YawInput = LookInput.X * Sensitivity;
+	const float PitchInput = LookInput.Y * Sensitivity * PitchDirection;
+
 	if (SelectedTarget.IsValid())
 	{
-		UpdateTargetCamera(Value.Get<FVector2D>().X, Value.Get<FVector2D>().Y);
+		UpdateTargetCamera(YawInput, PitchInput);
 	}
 	else
 	{
-		// If no target is selected, handle normal look input
-		AddControllerYawInput(Value.Get<FVector2D>().X * 0.5f);
-		AddControllerPitchInput(Value.Get<FVector2D>().Y * 0.5f);
+		AddControllerYawInput(YawInput * 0.5f);
+		AddControllerPitchInput(PitchInput * 0.5f);
 	}
 }
 
