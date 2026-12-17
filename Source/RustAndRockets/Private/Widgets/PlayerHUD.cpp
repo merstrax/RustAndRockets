@@ -60,11 +60,7 @@ void UPlayerHUD::UpdateTargetIndicator()
 	FVector2D ScreenPosition;
 	const FVector WorldPosition = TargetActor->GetActorLocation() + TargetIndicatorOffset;
 
-	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-		OwningController,
-		WorldPosition,
-		ScreenPosition,
-		true))
+	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(OwningController, WorldPosition, ScreenPosition, true))
 	{
 		TargetIndicator->SetVisibility(ESlateVisibility::Collapsed);
 		return;
@@ -93,7 +89,7 @@ void UPlayerHUD::UpdateCrossHair()
 	if (!PlayerController) { return; }
 
 	const FGeometry CrossHairGeometry = CrossHair->GetCachedGeometry();
-	const FVector2D LocalCrossHairCenter = CrossHairGeometry.GetAbsoluteSize() * 0.5f;
+	const FVector2D LocalCrossHairCenter = CrossHairGeometry.GetAbsoluteSize() * 0.65f;
 
 	FVector2D CrossHairScreenPosition;
 	FVector2D CrossHairViewportPosition;
@@ -103,7 +99,7 @@ void UPlayerHUD::UpdateCrossHair()
 	FVector CrossHairWorldDirection;
 	PlayerController->DeprojectScreenPositionToWorld(CrossHairScreenPosition.X, CrossHairScreenPosition.Y, CrossHairWorldPosition, CrossHairWorldDirection);
 
-	FVector CrossHairEnd = CrossHairWorldPosition + (CrossHairWorldDirection * 10000.0f);
+	FVector CrossHairEnd = CrossHairWorldPosition + (CrossHairWorldDirection * EndPointDistance);
 
 	FCollisionQueryParams QueryParams;
 	QueryParams.AddIgnoredActors(ActorsToIgnore);
@@ -111,14 +107,7 @@ void UPlayerHUD::UpdateCrossHair()
 	FHitResult Hit;
 	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, CrossHairWorldPosition, CrossHairEnd, ObjectQueryParams, QueryParams);
 
-	if (bHit)
-	{
-		EndPoint = Hit.ImpactPoint;
-	}
-	else
-	{
-		EndPoint = CrossHairEnd;
-	}
+	EndPoint = bHit ? Hit.ImpactPoint : CrossHairEnd;
 }
 
 void UPlayerHUD::SetTargetActor(AActor* TargetActor)

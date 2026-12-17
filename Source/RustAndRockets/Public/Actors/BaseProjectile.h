@@ -54,8 +54,6 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Projectile")
 	int CurrentBounces = 0;
 
-	FTimerHandle DestroyTimerHandle;
-
 private:
 	UFUNCTION()
 	void HandleHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,

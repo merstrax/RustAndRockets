@@ -78,6 +78,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "HUD|Targeting")
 	FVector EndPoint;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Targeting")
+	float EndPointDistance = 1500.0f;
+
 	UPROPERTY(VisibleAnywhere, meta = (BindWidgetOptional), Category = "HUD|Interact")
 	TObjectPtr<UHorizontalBox> InteractContainer;
 

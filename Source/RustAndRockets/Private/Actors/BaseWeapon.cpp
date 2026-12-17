@@ -1,6 +1,10 @@
 #include "Actors/BaseWeapon.h"
+#include "Actors/BaseProjectile.h"
+
 #include "Widgets/PlayerHUD.h"
 
+#include "Components/SphereComponent.h"
+#include "GameFramework/ProjectileMovementComponent.h"
 
 // Sets default values
 ABaseWeapon::ABaseWeapon()
@@ -37,23 +41,65 @@ void ABaseWeapon::BeginPlay()
 
 void ABaseWeapon::PrimaryFire()
 {
-	if (CanShoot())
+	if (!CanShoot() || !IsValid(PlayerHUD) || !IsValid(ParentPawn))
 	{
-		FActorSpawnParameters Params;
-		Params.Owner = ParentPawn;
-		Params.Instigator = ParentPawn;
-		Params.SpawnCollisionHandlingOverride =
-			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-
-		GetWorld()->SpawnActor<AActor>(ProjectilePrimaryClass, GetProjectileSource(), CalculateRotation(), Params);
-
-		UE_LOG(LogTemp, Warning, TEXT("Weapon Fired."));
-
-		IsActionHappening = true;
-
-		//GetWorld()->GetTimerManager().SetTimer(ActionTimerHandle, this, &ABaseWeapon::StopAction, ActionTimer, false);
-		OnPrimaryFire.Broadcast();
+		return;
 	}
+
+	UWorld* World = GetWorld();
+	if (!World || !ProjectilePrimaryClass)
+	{
+		return;
+	}
+
+	const FVector Start = GetProjectileSource();
+	const FVector Destination = PlayerHUD->GetAimDestination();
+
+	FActorSpawnParameters Params;
+	Params.Owner = ParentPawn;
+	Params.Instigator = ParentPawn;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	ABaseProjectile* Shot = World->SpawnActor<ABaseProjectile>(ProjectilePrimaryClass, Start, (Destination - Start).Rotation(), Params);
+	if (!IsValid(Shot))
+	{
+		return;
+	}
+
+	UProjectileMovementComponent* Motion = Shot->FindComponentByClass<UProjectileMovementComponent>();
+	if (!Motion)
+	{
+		Shot->Destroy();
+		return;
+	}
+
+	// Use the actual spawn position in case collision handling adjusted it.
+	const FVector Offset = Destination - Shot->GetActorLocation();
+
+	const float HorizontalSpeed = 1900.f;
+	const float FlightTime = FMath::Max(Offset.Size2D() / HorizontalSpeed, 0.1f);
+
+	const float GravityZ = Motion->GetGravityZ();
+	FVector LaunchVelocity = Offset / FlightTime;
+	LaunchVelocity.Z -= 0.5f * GravityZ * FlightTime;
+
+	Motion->MaxSpeed = 0.f;
+	Motion->Velocity = LaunchVelocity;
+	Motion->UpdateComponentVelocity();
+
+	if (Motion->bRotationFollowsVelocity)
+	{
+		Shot->SetActorRotation(LaunchVelocity.Rotation());
+	}
+
+	// Keep the projectile alive long enough to reach the destination.
+	if (Shot->GetLifeSpan() > 0.f && Shot->GetLifeSpan() < FlightTime + 0.5f)
+	{
+		Shot->SetLifeSpan(FlightTime + 0.5f);
+	}
+
+	IsActionHappening = true;
+	OnPrimaryFire.Broadcast();
 }
 
 void ABaseWeapon::SecondaryFire()
@@ -63,7 +109,7 @@ void ABaseWeapon::SecondaryFire()
 		FActorSpawnParameters Params;
 		Params.Owner = ParentPawn;
 		Params.Instigator = ParentPawn;
-		Params.SpawnCollisionHandlingOverride =
+		Params.SpawnCollisionHandlingOverride = 
 			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
 		AActor* Projectile = GetWorld()->SpawnActor<AActor>(ProjectileSecondaryClass, GetProjectileSource(), CalculateRotation(), Params);
@@ -95,7 +141,7 @@ FVector ABaseWeapon::GetProjectileSource() const
 {
 	if (!WeaponMesh)
 	{
-		return GetActorLocation();
+		return GetActorLocation() + FVector::UpVector * 50.f;
 	}
 	return WeaponMesh->GetSocketLocation(MuzzleSocketName);
 }
@@ -109,8 +155,6 @@ FRotator ABaseWeapon::CalculateRotation() const
 
 	if (PlayerHUD)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Aim Acquired."));
-
 		FVector Destination = PlayerHUD->GetAimDestination();
 		FRotator Rotation = (Destination - GetProjectileSource()).Rotation();
 		Rotation.Normalize();

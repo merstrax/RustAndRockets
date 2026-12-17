@@ -46,14 +46,14 @@ void ABaseProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	SphereCollision->OnComponentBeginOverlap.AddDynamic(this, &ABaseProjectile::HandleOverlap);
+	if (GetOwner()) SphereCollision->IgnoreActorWhenMoving(GetOwner(), true);
 
-	GetWorld()->GetTimerManager().SetTimer(DestroyTimerHandle, [this]() { this->Destroy(); }, DestroyTime, false); //Destroy the projectile after DestroyTime seconds
+	SphereCollision->OnComponentBeginOverlap.AddDynamic(this, &ABaseProjectile::HandleOverlap);
+	SetLifeSpan(DestroyTime);
 }
 
 void ABaseProjectile::HandleHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
-{
-	// Apply Physics Interactions Here
+{ 
 	// Apply damage
 	if (OtherActor && OtherActor != GetOwner())
 	{
@@ -61,7 +61,6 @@ void ABaseProjectile::HandleHit(UPrimitiveComponent* HitComponent, AActor* Other
 		if (Character) 
 		{
 			DamageComponent->DealDamage(OtherActor);
-			GetWorld()->GetTimerManager().ClearTimer(DestroyTimerHandle);
 			Destroy();
 		}
 	}
@@ -74,18 +73,17 @@ void ABaseProjectile::HandleOverlap(UPrimitiveComponent* OverlappedComponent, AA
 	// Apply damage
 	if(OtherActor && OtherActor != GetOwner())
 	{
-		DamageComponent->DealDamage(OtherActor);
-		GetWorld()->GetTimerManager().ClearTimer(DestroyTimerHandle);
-		Destroy();
+		ABaseCharacter* Character = Cast<ABaseCharacter>(OtherActor);
+		if (Character)
+		{
+			DamageComponent->DealDamage(OtherActor);
+			Destroy();
+		}
 	}
 }
 
 void ABaseProjectile::HandleBounce(const FHitResult& ImpactResult, const FVector& ImpactVelocity)
 {
 	CurrentBounces++;
-	if(CurrentBounces > MaxBounces)
-	{
-		GetWorld()->GetTimerManager().ClearTimer(DestroyTimerHandle);
-		Destroy();
-	}
+	if(CurrentBounces > MaxBounces) Destroy();
 }
