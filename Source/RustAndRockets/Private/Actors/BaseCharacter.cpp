@@ -53,6 +53,11 @@ void ABaseCharacter::HandleDeath(float HealthPercent)
 {
 	RemoveAllStatusEffect();
 	SetActorEnableCollision(false);
+
+	//TODO: Use Animation Notifies to trigger death events instead of using a timer
+	FTimerHandle DeathTimer = FTimerHandle();
+	float DeathDelay = 2.0f;
+	GetWorld()->GetTimerManager().SetTimer(DeathTimer, [this] {Destroy();}, DeathDelay, false);
 }
 
 void ABaseCharacter::HandleHit(float HealthPercent, const UDamageType* DamageType)
